@@ -1,0 +1,45 @@
+[package]
+name = "fastraw"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[package.metadata.packager]
+product-name = "FastRaw"
+# Choose a real identifier before the first release: changing it later makes the system treat the
+# app as a different one.
+identifier = "local.fastraw"
+before-packaging-command = "cargo build --release --locked"
+out-dir = "dist"
+
+[features]
+# Lets a script or an agent click, type and take screenshots in the running app.
+driver = ["gpui-kit/driver"]
+hot-reload = ["gpui-kit/hot-reload"]
+
+[dependencies]
+gpui-kit = "~1.1"
+
+[dev-dependencies]
+gpui-kit = { version = "~1.1", features = ["test-support"] }
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+redundant_clone = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+split-debuginfo = "unpacked"
+
+# GPUI's layout and text shaping are sluggish unoptimized. The app's own code stays at the default
+# level so it rebuilds quickly.
+[profile.dev.package."*"]
+debug = false
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
