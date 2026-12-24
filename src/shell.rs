@@ -1,58 +1,44 @@
 use gpui_kit::assets::IconName;
-use gpui_kit::component::empty::{Empty, EmptyDescription, EmptyHeader, EmptyTitle};
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenu, SidebarMenuItem, SidebarToggleButton,
 };
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Role,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
+    AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled as _,
+    TestSupportExt as _, Window, div,
 };
 
+use crate::editor::Editor;
 use crate::settings::Settings;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
-    Home,
+    Editor,
     Settings,
 }
 
 impl Screen {
-    const ALL: [Self; 2] = [Self::Home, Self::Settings];
+    const ALL: [Self; 2] = [Self::Editor, Self::Settings];
 
     fn id(self) -> &'static str {
         match self {
-            Self::Home => "home",
+            Self::Editor => "editor",
             Self::Settings => "settings",
         }
     }
 
     fn title(self) -> &'static str {
         match self {
-            Self::Home => "Home",
+            Self::Editor => "Editor",
             Self::Settings => "Settings",
         }
     }
 
     fn icon(self) -> IconName {
         match self {
-            Self::Home => IconName::House,
+            Self::Editor => IconName::Image,
             Self::Settings => IconName::Settings,
-        }
-    }
-
-    fn content(self) -> AnyElement {
-        match self {
-            Self::Home => Empty::new()
-                .header(
-                    EmptyHeader::new()
-                        .title(EmptyTitle::new().child("Nothing here yet"))
-                        .description(
-                            EmptyDescription::new().child("This is where your app's content goes."),
-                        ),
-                )
-                .into_any_element(),
-            Self::Settings => Settings.into_any_element(),
         }
     }
 }
@@ -61,13 +47,15 @@ impl Screen {
 pub struct Shell {
     screen: Screen,
     sidebar_collapsed: bool,
+    editor: Entity<Editor>,
 }
 
 impl Shell {
-    pub fn new() -> Self {
+    pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
-            screen: Screen::Home,
+            screen: Screen::Editor,
             sidebar_collapsed: false,
+            editor: cx.new(|_| Editor::new()),
         }
     }
 
@@ -82,6 +70,13 @@ impl Shell {
                     cx.notify();
                 }))
         }))
+    }
+
+    fn content(&self) -> AnyElement {
+        match self.screen {
+            Screen::Editor => self.editor.clone().into_any_element(),
+            Screen::Settings => Settings.into_any_element(),
+        }
     }
 }
 
@@ -129,7 +124,7 @@ impl Render for Shell {
                                     .child(title),
                             ),
                     )
-                    .child(self.screen.content()),
+                    .child(div().flex_1().min_h_0().w_full().child(self.content())),
             )
     }
 }
@@ -144,7 +139,7 @@ mod tests {
     fn open_shell(cx: &mut TestAppContext) -> &mut VisualTestContext {
         cx.update(gpui_kit::init);
         let (_, cx) = cx.add_window_view(|window, cx| {
-            let shell = cx.new(|_| Shell::new());
+            let shell = cx.new(Shell::new);
             Root::new(shell, window, cx)
         });
         cx.update(|window, cx| window.render_frame(cx));
@@ -169,7 +164,7 @@ mod tests {
         let cx = open_shell(cx);
 
         cx.update(|window, cx| {
-            assert_eq!(window.find("screen-title").label(), Some("Home"));
+            assert_eq!(window.find("screen-title").label(), Some("Editor"));
             click_sidebar_item("Settings", window, cx);
             assert_eq!(window.find("screen-title").label(), Some("Settings"));
         });

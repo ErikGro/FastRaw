@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod develop;
+mod editor;
+mod raw;
 mod settings;
 mod shell;
 
@@ -23,15 +26,14 @@ fn main() {
                     size(px(960.), px(640.)),
                     cx,
                 ))),
-                window_min_size: Some(size(px(480.), px(360.))),
+                window_min_size: Some(size(px(800.), px(500.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("FastRaw".into()),
                     ..Default::default()
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Shell::new()))
-                .detach_and_log_err(cx);
+            gpui_kit::open_window(options, cx, |_, cx| cx.new(Shell::new)).detach_and_log_err(cx);
             cx.activate(true);
         });
 }

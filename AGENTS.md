@@ -7,7 +7,11 @@ A desktop app for macOS, Windows and Linux, built with Rust and
 
 - `src/main.rs` starts the app and opens the window. Nothing else belongs here.
 - `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
+- `src/editor.rs` is the editor screen: it opens a raw photo, shows it and edits it.
 - `src/settings.rs` is the settings screen.
+- `src/raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied.
+- `src/develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the
+  pixels on screen.
 
 A new screen is a variant of `Screen` plus a module of its own.
 
