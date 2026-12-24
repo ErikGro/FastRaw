@@ -1,7 +1,8 @@
 # FastRaw
 
-A desktop app for macOS, Windows and Linux, built with Rust and
-[GPUI Kit](https://gpui-kit.com) on top of Zed's GPUI.
+A raw photo editor for macOS, Windows and Linux, built with Rust,
+[GPUI Kit](https://gpui-kit.com) on top of Zed's GPUI, and
+[rawler](https://github.com/dnglab/dnglab) for decoding.
 
 ## Layout
 
@@ -13,6 +14,10 @@ A desktop app for macOS, Windows and Linux, built with Rust and
 - `src/develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the
   pixels on screen.
 - `src/sample_tests.rs` runs real raw files through both.
+
+A photo stays in linear ProPhoto RGB until the last step of `develop`, which converts it to 8-bit
+sRGB. Only a preview of the size on screen is developed and handed to GPUI, never the whole photo:
+GPUI uploads images on the main thread.
 
 A new screen is a variant of `Screen` plus a module of its own.
 
@@ -48,6 +53,9 @@ printf 'click role:tree-item label:Settings\nscreenshot /tmp/settings.png\n' \
 `find <selector>` lists matching elements and `appearance dark` switches the theme. All commands
 are at <https://gpui-kit.com/docs/driver.md>. Never publish a build with this feature.
 
+The driver can't use the system's file dialog. To look at an open photo, make `choose_file` in a
+copy of the repository open a file from `samples/raw` directly.
+
 ## Hot reload
 
 ```sh
@@ -73,6 +81,11 @@ restart, `r` in the dx console.
 - **Keep logic out of the UI.** Code that needs no `cx` goes into a module that doesn't import
   `gpui_kit`, with ordinary unit tests.
 - **Don't store what can be derived.** A view holds state only when nothing else already does.
+- **rawler has no stable API.** It is pinned to a commit, so read the source of that commit under
+  `~/.cargo/git/checkouts/dnglab-*`, not docs.rs. After moving the pin, run the sample tests.
+- **rawler can panic on damaged files.** Decode only through `raw::load`, which turns a panic into
+  an error.
+- **The license is GPL-3.0-or-later.** Don't copy code from AGPL projects such as RapidRAW.
 - **Colors come from `cx.theme()`**, so both themes keep working.
 - **Every interactive element has a stable id and an accessible label.** Icon-only buttons need
   `accessibility_label`. Ids in lists come from the item, never from its index.
