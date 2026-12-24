@@ -28,6 +28,7 @@ rayon = "1.12"
 
 [dev-dependencies]
 gpui-kit = { version = "~1.1", features = ["test-support"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [lints.clippy]
 dbg_macro = "warn"

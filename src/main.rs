@@ -3,6 +3,8 @@
 mod develop;
 mod editor;
 mod raw;
+#[cfg(test)]
+mod sample_tests;
 mod settings;
 mod shell;
 

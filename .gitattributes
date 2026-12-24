@@ -1,0 +1,2 @@
+# Bash fails on the line endings that Git for Windows would check out.
+*.sh text eol=lf

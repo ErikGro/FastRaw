@@ -12,6 +12,7 @@ A desktop app for macOS, Windows and Linux, built with Rust and
 - `src/raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied.
 - `src/develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the
   pixels on screen.
+- `src/sample_tests.rs` runs real raw files through both.
 
 A new screen is a variant of `Screen` plus a module of its own.
 
@@ -23,6 +24,16 @@ cargo fmt
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
+
+Real raw files are tested separately, because they are 209 MB to download:
+
+```sh
+samples/fetch.sh                      # once
+cargo test --locked -- --ignored
+```
+
+This compares each sample with its image in `samples/reference`. After an intended change of the
+look, run the test with `UPDATE_REFERENCES=1` and check the new images before you commit them.
 
 ## Look at your change
 
