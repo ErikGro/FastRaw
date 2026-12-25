@@ -70,6 +70,40 @@ fn samples_look_like_their_references() {
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
+#[test]
+#[ignore = "needs the files from samples/fetch.sh"]
+fn samples_have_a_preview() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("samples/raw");
+    let failures: Vec<String> = SAMPLES
+        .iter()
+        .filter_map(|sample| {
+            check_preview(sample, &directory)
+                .err()
+                .map(|reason| format!("{}: {reason}", sample.file))
+        })
+        .collect();
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+}
+
+fn check_preview(sample: &Sample, directory: &Path) -> Result<(), String> {
+    let preview = raw::load_preview(&directory.join(sample.file), REFERENCE_SIZE)
+        .map_err(|error| error.to_string())?;
+    let (width, height) = preview.dimensions();
+    let expected = fit_within(
+        (sample.width, sample.height),
+        (REFERENCE_SIZE, REFERENCE_SIZE),
+    );
+    // The camera may crop the preview slightly differently.
+    let is_close = |actual: u32, expected: usize| (actual as usize).abs_diff(expected) <= 1;
+    if is_close(width, expected.0) && is_close(height, expected.1) {
+        return Ok(());
+    }
+    Err(format!(
+        "the preview is {width}x{height} instead of {}x{}",
+        expected.0, expected.1
+    ))
+}
+
 fn check(sample: &Sample, directory: &Path, update_reference: bool) -> Result<(), String> {
     let raw_path = directory.join("raw").join(sample.file);
     if !raw_path.exists() {

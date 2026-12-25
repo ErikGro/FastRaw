@@ -2,12 +2,15 @@ use std::fmt;
 use std::panic::catch_unwind;
 use std::path::Path;
 
+use image::{DynamicImage, RgbImage};
 use rawler::decoders::RawDecodeParams;
 use rawler::imgop::color::OutputSpace;
 use rawler::imgop::render::{ProcessingStep, RenderOptions, StepSet, render};
 use rawler::rawsource::RawSource;
 use rawler::{Orientation, RawImage, RawlerError};
 use rayon::prelude::*;
+
+use crate::develop::fit_within;
 
 /// A demosaiced, white balanced and upright photo in linear ProPhoto RGB. White is 1.0, and values
 /// outside of 0.0 to 1.0 are kept.
@@ -32,6 +35,7 @@ pub enum LoadError {
     Read(std::io::Error),
     Decode(RawlerError),
     NotColor,
+    NoPreview,
     DecoderPanicked,
 }
 
@@ -50,6 +54,7 @@ impl fmt::Display for LoadError {
             }) => write!(formatter, "{make} {model} is not supported: {what}"),
             Self::Decode(error) => write!(formatter, "The file can't be decoded: {error}"),
             Self::NotColor => write!(formatter, "Monochrome photos are not supported"),
+            Self::NoPreview => write!(formatter, "The file has no preview"),
             Self::DecoderPanicked => {
                 write!(formatter, "The decoder crashed, the file may be damaged")
             }
@@ -86,6 +91,53 @@ fn photo_from_raw_image(raw_image: RawImage) -> Result<Photo, LoadError> {
         },
         orientation,
     ))
+}
+
+/// The image that the camera embedded in the file, upright and at most `longest_side` pixels wide
+/// and high.
+#[cfg_attr(not(test), expect(dead_code, reason = "the Browse screen will use it"))]
+pub fn load_preview(path: &Path, longest_side: usize) -> Result<RgbImage, LoadError> {
+    // Unlike `new`, `new_lazy` doesn't read the whole file, which would be slow on a memory card.
+    let source = RawSource::new_lazy(path).map_err(LoadError::Read)?;
+    let (preview, orientation) =
+        catch_unwind(|| embedded_preview(&source)).map_err(|_| LoadError::DecoderPanicked)??;
+    Ok(upright_thumbnail(&preview, orientation, longest_side))
+}
+
+/// The preview as it is stored, and how it has to be turned.
+fn embedded_preview(
+    source: &RawSource,
+) -> Result<(DynamicImage, image::metadata::Orientation), LoadError> {
+    let parameters = RawDecodeParams::default();
+    let decoder = rawler::get_decoder(source).map_err(LoadError::Decode)?;
+    let preview = decoder
+        .preview_image(source, &parameters)
+        .map_err(LoadError::Decode)?
+        .ok_or(LoadError::NoPreview)?;
+    let metadata = decoder
+        .raw_metadata(source, &parameters)
+        .map_err(LoadError::Decode)?;
+    let orientation = metadata
+        .exif
+        .orientation
+        .and_then(|value| u8::try_from(value).ok())
+        .and_then(image::metadata::Orientation::from_exif)
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    Ok((preview, orientation))
+}
+
+fn upright_thumbnail(
+    image: &DynamicImage,
+    orientation: image::metadata::Orientation,
+    longest_side: usize,
+) -> RgbImage {
+    let (width, height) = fit_within(
+        (image.width() as usize, image.height() as usize),
+        (longest_side, longest_side),
+    );
+    let mut thumbnail = image.thumbnail_exact(width as u32, height as u32);
+    thumbnail.apply_orientation(orientation);
+    thumbnail.into_rgb8()
 }
 
 /// Everything that turns sensor data into a photo, without the steps that decide how it looks.
@@ -142,7 +194,8 @@ fn orient(photo: Photo, orientation: Orientation) -> Photo {
 
 #[cfg(test)]
 mod tests {
-    use super::{LoadError, Photo, load, orient};
+    use super::{LoadError, Photo, load, load_preview, orient, upright_thumbnail};
+    use image::{DynamicImage, Rgb, RgbImage};
     use rawler::Orientation;
     use std::path::PathBuf;
 
@@ -187,30 +240,73 @@ mod tests {
     }
 
     #[test]
+    fn a_thumbnail_fits_the_longest_side_but_is_never_enlarged() {
+        let image = DynamicImage::ImageRgb8(RgbImage::new(300, 200));
+        let size = |longest_side| {
+            upright_thumbnail(
+                &image,
+                image::metadata::Orientation::NoTransforms,
+                longest_side,
+            )
+            .dimensions()
+        };
+        assert_eq!(size(30), (30, 20));
+        assert_eq!(size(1000), (300, 200));
+    }
+
+    #[test]
+    fn a_thumbnail_is_turned_upright() {
+        let mut image = RgbImage::new(300, 200);
+        for (x, y, pixel) in image.enumerate_pixels_mut() {
+            let is_bottom_left = x < 150 && y >= 100;
+            *pixel = Rgb([if is_bottom_left { 255 } else { 0 }; 3]);
+        }
+        let thumbnail = upright_thumbnail(
+            &DynamicImage::ImageRgb8(image),
+            image::metadata::Orientation::Rotate90,
+            30,
+        );
+        assert_eq!(thumbnail.dimensions(), (20, 30));
+        assert_eq!(thumbnail.get_pixel(0, 0), &Rgb([255; 3]));
+        for (x, y) in [(19, 0), (0, 29), (19, 29)] {
+            assert_eq!(thumbnail.get_pixel(x, y), &Rgb([0; 3]));
+        }
+    }
+
+    #[test]
     fn a_missing_file_is_a_read_error() {
-        let error = load("does-not-exist.cr3".as_ref()).unwrap_err();
-        assert!(matches!(error, LoadError::Read(_)), "{error:?}");
+        let path = "does-not-exist.cr3".as_ref();
+        for error in [
+            load(path).unwrap_err(),
+            load_preview(path, 100).unwrap_err(),
+        ] {
+            assert!(matches!(error, LoadError::Read(_)), "{error:?}");
+        }
     }
 
     #[test]
     fn a_file_that_is_not_raw_is_a_decode_error() {
         let path = write_temporary_file("text.cr3", b"not a photo");
-        let result = load(&path);
+        let errors = [load(&path).err(), load_preview(&path, 100).err()];
         std::fs::remove_file(&path).unwrap();
-        let error = result.unwrap_err();
-        assert!(matches!(error, LoadError::Decode(_)), "{error:?}");
-        assert_eq!(
-            error.to_string(),
-            "The file is damaged or not from a supported camera"
-        );
+        for error in errors {
+            let error = error.expect("text can't be decoded");
+            assert!(matches!(error, LoadError::Decode(_)), "{error:?}");
+            assert_eq!(
+                error.to_string(),
+                "The file is damaged or not from a supported camera"
+            );
+        }
     }
 
     #[test]
     fn a_file_that_ends_after_its_header_is_a_decode_error() {
         let path = write_temporary_file("truncated.arw", b"II*\0\x08\0\0\0\x05\0");
-        let result = load(&path);
+        let errors = [load(&path).err(), load_preview(&path, 100).err()];
         std::fs::remove_file(&path).unwrap();
-        let error = result.unwrap_err();
-        assert!(matches!(error, LoadError::Decode(_)), "{error:?}");
+        for error in errors {
+            let error = error.expect("a header alone can't be decoded");
+            assert!(matches!(error, LoadError::Decode(_)), "{error:?}");
+        }
     }
 }

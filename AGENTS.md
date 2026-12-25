@@ -12,7 +12,8 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 - `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
 - `src/editor.rs` is the editor screen: it opens a raw photo, shows it and edits it.
 - `src/settings.rs` is the settings screen.
-- `src/raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied.
+- `src/raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied. It also
+  loads the preview that the camera embedded.
 - `src/develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the
   pixels on screen.
 - `src/sample_tests.rs` runs real raw files through both.
@@ -87,8 +88,8 @@ restart, `r` in the dx console.
 - **Don't store what can be derived.** A view holds state only when nothing else already does.
 - **rawler has no stable API.** It is pinned to a commit, so read the source of that commit under
   `~/.cargo/git/checkouts/dnglab-*`, not docs.rs. After moving the pin, run the sample tests.
-- **rawler can panic on damaged files.** Decode only through `raw::load`, which turns a panic into
-  an error.
+- **rawler can panic on damaged files.** Decode only through `raw::load` and `raw::load_preview`,
+  which turn a panic into an error.
 - **The license is GPL-3.0-or-later.** Don't copy code from AGPL projects such as RapidRAW.
 - **Colors come from `cx.theme()`**, so both themes keep working.
 - **Every interactive element has a stable id and an accessible label.** Icon-only buttons need
