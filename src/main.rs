@@ -2,6 +2,7 @@
 
 mod develop;
 mod editor;
+mod menu;
 mod raw;
 #[cfg(test)]
 mod sample_tests;
@@ -20,6 +21,7 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
+            menu::init(cx);
             Theme::sync_system_appearance(None, cx);
 
             let options = WindowOptions {

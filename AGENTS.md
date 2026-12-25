@@ -7,6 +7,7 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 ## Layout
 
 - `src/main.rs` starts the app and opens the window. Nothing else belongs here.
+- `src/menu.rs` is the app's menu and its keyboard shortcuts.
 - `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
 - `src/editor.rs` is the editor screen: it opens a raw photo, shows it and edits it.
 - `src/settings.rs` is the settings screen.
