@@ -16,6 +16,8 @@ product-name = "FastRaw"
 # Choose a real identifier before the first release: changing it later makes the system treat the
 # app as a different one.
 identifier = "local.fastraw"
+# The packager accepts 1024 pixels only as "512 at double resolution", which the @2x stands for.
+icons = ["assets/logo@2x.png"]
 before-packaging-command = "cargo build --release --locked"
 out-dir = "dist"
 
