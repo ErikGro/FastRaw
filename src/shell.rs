@@ -1,3 +1,5 @@
+#[cfg(debug_assertions)]
+use gpui_kit::App;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenu, SidebarMenuItem, SidebarToggleButton,
@@ -9,6 +11,8 @@ use gpui_kit::{
     TestSupportExt as _, Window, div,
 };
 
+#[cfg(debug_assertions)]
+use crate::debug_menu::OpenDemo;
 use crate::editor::Editor;
 use crate::settings::Settings;
 
@@ -52,11 +56,27 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        #[cfg(debug_assertions)]
+        Self::handle_open_demo(cx);
         Self {
             screen: Screen::Editor,
             sidebar_collapsed: false,
             editor: cx.new(|_| Editor::new()),
         }
+    }
+
+    #[cfg(debug_assertions)]
+    fn handle_open_demo(cx: &mut Context<Self>) {
+        let shell = cx.weak_entity();
+        App::on_action(cx, move |action: &OpenDemo, cx| {
+            // It fails only when the window is closed, and then there is nowhere to show the photo.
+            let _ = shell.update(cx, |this, cx| {
+                this.screen = Screen::Editor;
+                this.editor
+                    .update(cx, |editor, cx| editor.open(action.path.clone(), cx));
+                cx.notify();
+            });
+        });
     }
 
     fn menu(&self, cx: &mut Context<Self>) -> SidebarMenu {
@@ -131,6 +151,8 @@ impl Render for Shell {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(debug_assertions)]
+    use super::OpenDemo;
     use super::Shell;
     use gpui_kit::component::{ActiveTheme as _, Root, Theme, ThemeMode};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -167,6 +189,26 @@ mod tests {
             assert_eq!(window.find("screen-title").label(), Some("Editor"));
             click_sidebar_item("Settings", window, cx);
             assert_eq!(window.find("screen-title").label(), Some("Settings"));
+        });
+    }
+
+    #[cfg(debug_assertions)]
+    #[gpui_kit::test]
+    fn opening_a_demo_shows_it_in_the_editor(cx: &mut TestAppContext) {
+        let cx = open_shell(cx);
+
+        cx.update(|window, cx| {
+            click_sidebar_item("Settings", window, cx);
+            cx.dispatch_action(&OpenDemo {
+                path: "missing.cr3".into(),
+            });
+        });
+        cx.run_until_parked();
+
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find("screen-title").label(), Some("Editor"));
+            window.find("load-error");
         });
     }
 

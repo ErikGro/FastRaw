@@ -8,6 +8,7 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 
 - `src/main.rs` starts the app and opens the window. Nothing else belongs here.
 - `src/menu.rs` is the app's menu and its keyboard shortcuts.
+- `src/debug_menu.rs` is the Debug menu. Release builds don't contain it.
 - `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
 - `src/editor.rs` is the editor screen: it opens a raw photo, shows it and edits it.
 - `src/settings.rs` is the settings screen.
@@ -40,6 +41,8 @@ cargo test --locked -- --ignored
 
 This compares each sample with its image in `samples/reference`. After an intended change of the
 look, run the test with `UPDATE_REFERENCES=1` and check the new images before you commit them.
+
+On macOS, Debug > Open demo in the menu bar opens the same files in a debug build.
 
 ## Look at your change
 

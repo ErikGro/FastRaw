@@ -130,7 +130,7 @@ impl Editor {
         .detach_and_log_err(cx);
     }
 
-    fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let name = file_name(&path);
         let loading = cx.background_spawn(async move { raw::load(&path) });
         self.document = Document::Loading {

@@ -6,7 +6,11 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| cx.quit());
     // The menu shows the shortcuts that are bound when it is set.
     cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
-    cx.set_menus([Menu::new("FastRaw").items([MenuItem::action("Quit FastRaw", Quit)])]);
+    cx.set_menus([
+        Menu::new("FastRaw").items([MenuItem::action("Quit FastRaw", Quit)]),
+        #[cfg(debug_assertions)]
+        crate::debug_menu::debug_menu(crate::debug_menu::sample_files()),
+    ]);
 }
 
 #[cfg(test)]

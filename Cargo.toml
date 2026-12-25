@@ -6,6 +6,11 @@ rust-version = "1.100"
 license = "GPL-3.0-or-later"
 publish = false
 
+[[bin]]
+# macOS shows this name in the menu bar when the app isn't packaged.
+name = "FastRaw"
+path = "src/main.rs"
+
 [package.metadata.packager]
 product-name = "FastRaw"
 # Choose a real identifier before the first release: changing it later makes the system treat the
