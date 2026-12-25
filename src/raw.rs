@@ -95,7 +95,6 @@ fn photo_from_raw_image(raw_image: RawImage) -> Result<Photo, LoadError> {
 
 /// The image that the camera embedded in the file, upright and at most `longest_side` pixels wide
 /// and high.
-#[cfg_attr(not(test), expect(dead_code, reason = "the Browse screen will use it"))]
 pub fn load_preview(path: &Path, longest_side: usize) -> Result<RgbImage, LoadError> {
     // Unlike `new`, `new_lazy` doesn't read the whole file, which would be slow on a memory card.
     let source = RawSource::new_lazy(path).map_err(LoadError::Read)?;

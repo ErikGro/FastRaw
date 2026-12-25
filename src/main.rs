@@ -1,13 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser;
 #[cfg(debug_assertions)]
 mod debug_menu;
 mod develop;
 mod editor;
+mod folder;
 mod menu;
 mod raw;
 #[cfg(test)]
 mod sample_tests;
+mod selection;
 mod settings;
 mod shell;
 
@@ -24,6 +27,7 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             menu::init(cx);
+            browser::init(cx);
             Theme::sync_system_appearance(None, cx);
 
             let options = WindowOptions {

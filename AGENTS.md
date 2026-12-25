@@ -10,6 +10,9 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 - `src/menu.rs` is the app's menu and its keyboard shortcuts.
 - `src/debug_menu.rs` is the Debug menu. Release builds don't contain it.
 - `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
+- `src/browser.rs` is the browse screen: it shows the raw photos of a folder as thumbnails.
+- `src/folder.rs` lists the raw photos and subfolders of a folder.
+- `src/selection.rs` holds which photos are selected and how clicks and arrow keys change that.
 - `src/editor.rs` is the editor screen: it opens a raw photo, shows it and edits it.
 - `src/settings.rs` is the settings screen.
 - `src/raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied. It also
@@ -59,7 +62,8 @@ printf 'click role:tree-item label:Settings\nscreenshot /tmp/settings.png\n' \
 are at <https://gpui-kit.com/docs/driver.md>. Never publish a build with this feature.
 
 The driver can't use the system's file dialog. To look at an open photo, make `choose_file` in a
-copy of the repository open a file from `samples/raw` directly.
+copy of the repository open a file from `samples/raw` directly. `choose_folder` does the same for
+the browse screen.
 
 ## Hot reload
 

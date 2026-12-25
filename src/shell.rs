@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 #[cfg(debug_assertions)]
 use gpui_kit::App;
 use gpui_kit::assets::IconName;
@@ -7,10 +9,11 @@ use gpui_kit::component::sidebar::{
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled as _,
+    ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription,
     TestSupportExt as _, Window, div,
 };
 
+use crate::browser::{Browser, OpenPhoto};
 #[cfg(debug_assertions)]
 use crate::debug_menu::OpenDemo;
 use crate::editor::Editor;
@@ -18,15 +21,17 @@ use crate::settings::Settings;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
+    Browse,
     Editor,
     Settings,
 }
 
 impl Screen {
-    const ALL: [Self; 2] = [Self::Editor, Self::Settings];
+    const ALL: [Self; 3] = [Self::Browse, Self::Editor, Self::Settings];
 
     fn id(self) -> &'static str {
         match self {
+            Self::Browse => "browse",
             Self::Editor => "editor",
             Self::Settings => "settings",
         }
@@ -34,6 +39,7 @@ impl Screen {
 
     fn title(self) -> &'static str {
         match self {
+            Self::Browse => "Browse",
             Self::Editor => "Editor",
             Self::Settings => "Settings",
         }
@@ -41,6 +47,7 @@ impl Screen {
 
     fn icon(self) -> IconName {
         match self {
+            Self::Browse => IconName::LayoutGrid,
             Self::Editor => IconName::Image,
             Self::Settings => IconName::Settings,
         }
@@ -51,18 +58,32 @@ impl Screen {
 pub struct Shell {
     screen: Screen,
     sidebar_collapsed: bool,
+    browser: Entity<Browser>,
     editor: Entity<Editor>,
+    _open_photo: Subscription,
 }
 
 impl Shell {
     pub fn new(cx: &mut Context<Self>) -> Self {
         #[cfg(debug_assertions)]
         Self::handle_open_demo(cx);
+        let browser = cx.new(Browser::new);
+        let _open_photo = cx.subscribe(&browser, |this, _, OpenPhoto(path), cx| {
+            this.open_in_editor(path.clone(), cx);
+        });
         Self {
             screen: Screen::Editor,
             sidebar_collapsed: false,
+            browser,
             editor: cx.new(|_| Editor::new()),
+            _open_photo,
         }
+    }
+
+    fn open_in_editor(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.screen = Screen::Editor;
+        self.editor.update(cx, |editor, cx| editor.open(path, cx));
+        cx.notify();
     }
 
     #[cfg(debug_assertions)]
@@ -70,12 +91,7 @@ impl Shell {
         let shell = cx.weak_entity();
         App::on_action(cx, move |action: &OpenDemo, cx| {
             // It fails only when the window is closed, and then there is nowhere to show the photo.
-            let _ = shell.update(cx, |this, cx| {
-                this.screen = Screen::Editor;
-                this.editor
-                    .update(cx, |editor, cx| editor.open(action.path.clone(), cx));
-                cx.notify();
-            });
+            let _ = shell.update(cx, |this, cx| this.open_in_editor(action.path.clone(), cx));
         });
     }
 
@@ -94,6 +110,7 @@ impl Shell {
 
     fn content(&self) -> AnyElement {
         match self.screen {
+            Screen::Browse => self.browser.clone().into_any_element(),
             Screen::Editor => self.editor.clone().into_any_element(),
             Screen::Settings => Settings.into_any_element(),
         }
@@ -153,7 +170,7 @@ impl Render for Shell {
 mod tests {
     #[cfg(debug_assertions)]
     use super::OpenDemo;
-    use super::Shell;
+    use super::{OpenPhoto, Shell};
     use gpui_kit::component::{ActiveTheme as _, Root, Theme, ThemeMode};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{App, AppContext as _, Role, TestAppContext, VisualTestContext, Window};
@@ -202,6 +219,28 @@ mod tests {
             cx.dispatch_action(&OpenDemo {
                 path: "missing.cr3".into(),
             });
+        });
+        cx.run_until_parked();
+
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find("screen-title").label(), Some("Editor"));
+            window.find("load-error");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_photo_from_the_browser_opens_in_the_editor(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let shell = cx.new(Shell::new);
+        let shown = shell.clone();
+        let (_, cx) = cx.add_window_view(|window, cx| Root::new(shown, window, cx));
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            click_sidebar_item("Browse", window, cx);
+            assert_eq!(window.find("screen-title").label(), Some("Browse"));
+            let browser = shell.read(cx).browser.clone();
+            browser.update(cx, |_, cx| cx.emit(OpenPhoto("missing.cr3".into())));
         });
         cx.run_until_parked();
 

@@ -2,8 +2,9 @@
 
 A raw photo editor for macOS, Windows and Linux, written in Rust.
 
-It is at an early stage. You can open a raw file and adjust its exposure, temperature, tint and
-contrast. Edits can't be saved or exported yet.
+It is at an early stage. You can browse a folder of raw files, open one and adjust its exposure,
+temperature, tint and contrast. Edits can't be saved or exported yet, and opening another photo
+discards them.
 
 ## Run
 
