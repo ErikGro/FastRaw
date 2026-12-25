@@ -8,6 +8,7 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 
 - `src/main.rs` starts the app and opens the window. Nothing else belongs here.
 - `src/menu.rs` is the app's menu and its keyboard shortcuts.
+- `src/zoom.rs` scales the whole UI with Cmd or Ctrl and `+`, `-` or `0`.
 - `src/debug_menu.rs` is the Debug menu. Release builds don't contain it.
 - `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
 - `src/browser.rs` is the browse screen: it shows the raw photos of a folder as thumbnails.
@@ -96,6 +97,8 @@ restart, `r` in the dx console.
   which turn a panic into an error.
 - **The license is GPL-3.0-or-later.** Don't copy code from AGPL projects such as RapidRAW.
 - **Colors come from `cx.theme()`**, so both themes keep working.
+- **Sizes are in `rem`**, for example `gap_4` or `w(rems(8.))`, so they follow the zoom. Multiply
+  sizes that have to be in points by `zoom::factor`.
 - **Every interactive element has a stable id and an accessible label.** Icon-only buttons need
   `accessibility_label`. Ids in lists come from the item, never from its index.
 - **Never block the main thread.** Slow work goes through `cx.background_spawn`.

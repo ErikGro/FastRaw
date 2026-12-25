@@ -1,5 +1,7 @@
 use gpui_kit::{App, KeyBinding, Menu, MenuItem, actions};
 
+use crate::zoom::{ActualSize, ZoomIn, ZoomOut};
+
 actions!(fastraw, [Quit]);
 
 pub fn init(cx: &mut App) {
@@ -8,6 +10,11 @@ pub fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
     cx.set_menus([
         Menu::new("FastRaw").items([MenuItem::action("Quit FastRaw", Quit)]),
+        Menu::new("View").items([
+            MenuItem::action("Actual Size", ActualSize),
+            MenuItem::action("Zoom In", ZoomIn),
+            MenuItem::action("Zoom Out", ZoomOut),
+        ]),
         #[cfg(debug_assertions)]
         crate::debug_menu::debug_menu(crate::debug_menu::sample_files()),
     ]);
@@ -35,6 +42,28 @@ mod tests {
                 item,
                 OwnedMenuItem::Action { action, .. } if action.partial_eq(&Quit)
             )));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn the_view_menu_zooms(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            super::init(cx);
+            let menus = cx.get_menus().expect("the app has a menu");
+            let view = menus
+                .iter()
+                .find(|menu| menu.name == "View")
+                .expect("there is a View menu");
+            let names: Vec<&str> = view
+                .items
+                .iter()
+                .map(|item| match item {
+                    OwnedMenuItem::Action { name, .. } => name.as_str(),
+                    _ => panic!("the View menu has only actions"),
+                })
+                .collect();
+            assert_eq!(names, ["Actual Size", "Zoom In", "Zoom Out"]);
         });
     }
 }

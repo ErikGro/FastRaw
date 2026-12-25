@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription,
-    TestSupportExt as _, Window, div,
+    TestSupportExt as _, Window, div, px,
 };
 
 use crate::browser::{Browser, OpenPhoto};
@@ -18,6 +18,10 @@ use crate::browser::{Browser, OpenPhoto};
 use crate::debug_menu::OpenDemo;
 use crate::editor::Editor;
 use crate::settings::Settings;
+use crate::zoom;
+
+/// The kit's own default, which doesn't follow the zoom.
+const SIDEBAR_WIDTH: f32 = 255.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
@@ -130,6 +134,7 @@ impl Render for Shell {
                 Sidebar::new("sidebar")
                     .collapsible(SidebarCollapsible::Icon)
                     .collapsed(self.sidebar_collapsed)
+                    .w(px(SIDEBAR_WIDTH * zoom::factor(cx)))
                     .child(SidebarGroup::new("FastRaw").child(self.menu(cx))),
             )
             .child(
@@ -170,10 +175,11 @@ impl Render for Shell {
 mod tests {
     #[cfg(debug_assertions)]
     use super::OpenDemo;
-    use super::{OpenPhoto, Shell};
+    use super::{OpenPhoto, SIDEBAR_WIDTH, Shell, zoom};
     use gpui_kit::component::{ActiveTheme as _, Root, Theme, ThemeMode};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-    use gpui_kit::{App, AppContext as _, Role, TestAppContext, VisualTestContext, Window};
+    use gpui_kit::{App, AppContext as _, Role, TestAppContext, VisualTestContext, Window, px};
+    use std::time::Duration;
 
     fn open_shell(cx: &mut TestAppContext) -> &mut VisualTestContext {
         cx.update(gpui_kit::init);
@@ -262,6 +268,28 @@ mod tests {
             window.click("collapse", cx);
             assert_eq!(window.find("collapse").expanded(), Some(true));
         });
+    }
+
+    #[gpui_kit::test]
+    fn zooming_scales_the_sidebar_and_the_text(cx: &mut TestAppContext) {
+        let cx = open_shell(cx);
+        cx.update(|_, cx| zoom::init(cx));
+        let mut title_after = |key: &str| {
+            cx.update(|window, cx| window.press(key, cx));
+            // The sidebar's width is animated.
+            cx.executor().advance_clock(Duration::from_secs(1));
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                window.find("screen-title").bounds()
+            })
+        };
+
+        let before = title_after("secondary-0");
+        let larger = title_after("secondary-+");
+        assert!(larger.left() > before.left() + px(SIDEBAR_WIDTH * 0.09));
+        assert!(larger.size.height > before.size.height);
+        assert_eq!(title_after("secondary-0"), before);
     }
 
     #[gpui_kit::test]

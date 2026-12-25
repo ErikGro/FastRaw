@@ -22,19 +22,22 @@ use gpui_kit::{
     PathPromptOptions, Pixels, Render, RenderImage, Role, ScrollStrategy, SharedString, Size,
     StatefulInteractiveElement as _, Styled as _, StyledImage as _, Subscription, Task,
     TaskExt as _, TestSupportExt as _, Window, actions, div, img, prelude::FluentBuilder as _, px,
-    relative, size, transparent_black,
+    relative, rems, size, transparent_black,
 };
 use image::{DynamicImage, Frame};
 
 use crate::folder;
 use crate::raw::{self, LoadError};
 use crate::selection::Selection;
+use crate::zoom;
 
-/// What the slider offers. The tiles take the closest width that fills the row.
+/// What the slider offers, before zooming. The tiles take the closest width that fills the row.
 const TILE_WIDTH_LIMITS: Range<f32> = 120.0..460.0;
 const DEFAULT_TILE_WIDTH: f32 = 240.0;
-/// The padding and border on both sides of a tile.
-const TILE_INSETS: f32 = 20.0;
+/// The padding on both sides of a tile.
+const TILE_PADDING: f32 = 16.0;
+/// The border on both sides of a tile, which doesn't follow the zoom.
+const TILE_BORDER: f32 = 4.0;
 /// The space below the image, including the gap.
 const NAME_HEIGHT: f32 = 24.0;
 /// Height by width.
@@ -98,6 +101,7 @@ struct Grid {
     viewport: Size<Pixels>,
     columns: usize,
     row_height: Pixels,
+    image_width: f32,
     anchor: Option<Anchor>,
     scroll_handle: VirtualListScrollHandle,
 }
@@ -149,19 +153,28 @@ impl Grid {
             thumbnails: HashMap::new(),
             viewport: Size::default(),
             columns: 1,
-            row_height: px(row_height(DEFAULT_TILE_WIDTH)),
+            row_height: px(row_height(DEFAULT_TILE_WIDTH, 1.0)),
+            image_width: image_width(DEFAULT_TILE_WIDTH, 1.0),
             anchor: None,
             scroll_handle: VirtualListScrollHandle::new(),
         }
     }
 
     /// Adapts the tiles to the space and returns whether their arrangement changed.
-    fn fit(&mut self, viewport: Size<Pixels>, chosen_width: f32, window: &Window) -> bool {
+    fn fit(
+        &mut self,
+        viewport: Size<Pixels>,
+        chosen_width: f32,
+        zoom: f32,
+        window: &Window,
+    ) -> bool {
         self.viewport = viewport;
         let width = f32::from(viewport.width);
-        let columns = ((width / chosen_width).round() as usize).max(1);
+        let columns = ((width / (chosen_width * zoom)).round() as usize).max(1);
+        let tile_width = width / columns as f32;
+        self.image_width = image_width(tile_width, zoom);
         // The list snaps its rows too. Without it, the difference adds up over many rows.
-        let row_height = window.pixel_snap(px(row_height(width / columns as f32)));
+        let row_height = window.pixel_snap(px(row_height(tile_width, zoom)));
         if columns == self.columns && row_height == self.row_height {
             return false;
         }
@@ -180,10 +193,6 @@ impl Grid {
         self.columns = columns;
         self.row_height = row_height;
         true
-    }
-
-    fn thumbnail_size(&self) -> usize {
-        thumbnail_size(f32::from(self.viewport.width) / self.columns as f32)
     }
 
     fn row_count(&self) -> usize {
@@ -215,7 +224,7 @@ impl Grid {
             .values()
             .filter(|thumbnail| matches!(thumbnail, Thumbnail::Loading { .. }))
             .count();
-        let size_needed = self.thumbnail_size();
+        let size_needed = thumbnail_size(self.image_width);
         visible
             .clone()
             .chain(visible.end..nearby.end)
@@ -242,9 +251,9 @@ impl Grid {
     }
 }
 
-/// Enough for a tile of this width on a screen with two pixels per point.
-fn thumbnail_size(tile_width: f32) -> usize {
-    let pixels = ((tile_width - TILE_INSETS) * 2.0) as usize;
+/// Enough for an image of this width on a screen with two pixels per point.
+fn thumbnail_size(image_width: f32) -> usize {
+    let pixels = (image_width * 2.0) as usize;
     let largest = THUMBNAIL_SIZES[THUMBNAIL_SIZES.len() - 1];
     THUMBNAIL_SIZES
         .into_iter()
@@ -252,8 +261,14 @@ fn thumbnail_size(tile_width: f32) -> usize {
         .unwrap_or(largest)
 }
 
-fn row_height(tile_width: f32) -> f32 {
-    (tile_width - TILE_INSETS) * IMAGE_PROPORTION + TILE_INSETS + NAME_HEIGHT
+fn image_width(tile_width: f32, zoom: f32) -> f32 {
+    tile_width - TILE_PADDING * zoom - TILE_BORDER
+}
+
+fn row_height(tile_width: f32, zoom: f32) -> f32 {
+    image_width(tile_width, zoom) * IMAGE_PROPORTION
+        + (TILE_PADDING + NAME_HEIGHT) * zoom
+        + TILE_BORDER
 }
 
 struct RowsNearView {
@@ -357,11 +372,12 @@ impl Browser {
     /// Called whenever the rows are drawn.
     fn fit_grid(&mut self, window: &Window, cx: &mut Context<Self>) {
         let chosen_width = self.tile_width.read(cx).value().end();
+        let zoom = zoom::factor(cx);
         let Content::Open(grid) = &mut self.content else {
             return;
         };
         let viewport = grid.scroll_handle.bounds().size;
-        if grid.fit(viewport, chosen_width, window) {
+        if grid.fit(viewport, chosen_width, zoom, window) {
             // GPUI ignores a `notify` while it draws.
             let browser = cx.entity();
             window.on_next_frame(move |_, cx| browser.update(cx, |_, cx| cx.notify()));
@@ -373,7 +389,7 @@ impl Browser {
         let Content::Open(grid) = &mut self.content else {
             return;
         };
-        let size = grid.thumbnail_size();
+        let size = thumbnail_size(grid.image_width);
         for index in grid.plan_loading() {
             let previous = grid
                 .thumbnails
@@ -541,6 +557,7 @@ impl Render for Browser {
             .gap_4()
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_4()
                     .child(
                         Button::new("open-folder")
@@ -558,7 +575,7 @@ impl Render for Browser {
                                     .role(Role::Status)
                                     .aria_label(summary.clone())
                                     .flex_1()
-                                    .min_w_0()
+                                    .min_w(rems(8.))
                                     .truncate()
                                     .text_sm()
                                     .text_color(cx.theme().muted_foreground)
@@ -584,7 +601,7 @@ fn tile_size_slider(tile_width: &Entity<SliderState>, cx: &App) -> impl IntoElem
         )
         .child(
             div()
-                .w(px(140.))
+                .w(rems(8.75))
                 .child(Slider::new(tile_width).accessibility_label(LABEL)),
         )
 }
@@ -730,7 +747,7 @@ fn display_name(path: &Path) -> SharedString {
 mod tests {
     use super::{
         Browser, Content, DEFAULT_TILE_WIDTH, OpenPhoto, PARALLEL_LOADS, TILE_WIDTH_LIMITS,
-        Thumbnail, rows_near_view, thumbnail_size,
+        Thumbnail, image_width, rows_near_view, thumbnail_size, zoom,
     };
     use gpui_kit::component::Root;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -1047,6 +1064,59 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn zoomed_tiles_fill_the_row_and_keep_the_place(cx: &mut TestAppContext) {
+        let names: Vec<String> = (0..900).map(|index| format!("{index:03}.cr3")).collect();
+        let files: Vec<&str> = names.iter().map(String::as_str).collect();
+        let folder = TemporaryFolder::new("zoom", &files);
+        let (browser, cx) = open_browser(cx);
+        cx.update(|_, cx| zoom::init(cx));
+        cx.simulate_resize(size(px(1200.), px(600.)));
+        open_folder(&browser, &folder.0, cx);
+        // Five columns, so row 40 starts with photo 200.
+        assert_eq!(columns_in_view(&browser, cx), 5);
+        browser.update(cx, |browser, cx| {
+            let Content::Open(grid) = &browser.content else {
+                panic!("the folder is open");
+            };
+            let offset = point(px(0.), -grid.row_height * 40.);
+            grid.scroll_handle.set_offset(offset);
+            cx.notify();
+        });
+        draw(cx);
+
+        for (key, times, expected_columns) in [
+            ("secondary-+", 3, 3),
+            ("secondary--", 8, 10),
+            ("secondary-0", 1, 5),
+        ] {
+            for _ in 0..times {
+                cx.update(|window, cx| window.press(key, cx));
+                draw(cx);
+            }
+            let columns = columns_in_view(&browser, cx);
+            assert_eq!(columns, expected_columns);
+            let list = browser.read_with(cx, |browser, _| {
+                let Content::Open(grid) = &browser.content else {
+                    panic!("the folder is open");
+                };
+                grid.scroll_handle.bounds()
+            });
+            let first = 200 / columns * columns;
+            cx.update(|window, _| {
+                let kept = window.find(folder.id("200.cr3")).bounds();
+                let first = window.find(folder.id(&names[first])).bounds();
+                let last = window.find(folder.id(&names[200 / columns * columns + columns - 1]));
+                assert!((kept.top() - list.top()).abs() <= px(1.), "{key}");
+                assert!((first.left() - list.left()).abs() <= px(1.), "{key}");
+                assert!(
+                    (last.bounds().right() - list.right()).abs() <= px(1.),
+                    "{key}"
+                );
+            });
+        }
+    }
+
+    #[gpui_kit::test]
     fn changing_the_tile_size_back_and_forth_keeps_the_place(cx: &mut TestAppContext) {
         let names: Vec<String> = (0..900).map(|index| format!("{index:03}.cr3")).collect();
         let files: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -1083,11 +1153,14 @@ mod tests {
 
     #[test]
     fn thumbnails_have_enough_pixels_for_every_tile_size() {
-        assert_eq!(thumbnail_size(TILE_WIDTH_LIMITS.start), 220);
-        assert_eq!(thumbnail_size(130.0), 220);
-        assert_eq!(thumbnail_size(131.0), 440);
-        assert_eq!(thumbnail_size(DEFAULT_TILE_WIDTH), 440);
-        assert_eq!(thumbnail_size(TILE_WIDTH_LIMITS.end), 880);
+        assert_eq!(
+            thumbnail_size(image_width(TILE_WIDTH_LIMITS.start, 1.0)),
+            220
+        );
+        assert_eq!(thumbnail_size(110.0), 220);
+        assert_eq!(thumbnail_size(111.0), 440);
+        assert_eq!(thumbnail_size(image_width(DEFAULT_TILE_WIDTH, 1.0)), 440);
+        assert_eq!(thumbnail_size(image_width(TILE_WIDTH_LIMITS.end, 1.0)), 880);
         assert_eq!(thumbnail_size(700.0), 1760);
         assert_eq!(thumbnail_size(2000.0), 1760);
     }
@@ -1105,7 +1178,7 @@ mod tests {
                 let image = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(1, 1))]));
                 Thumbnail::Ready { image, size }
             };
-            let needed = grid.thumbnail_size();
+            let needed = thumbnail_size(grid.image_width);
             grid.thumbnails.insert(0, ready(needed / 2));
             grid.thumbnails.insert(1, ready(needed));
             grid.thumbnails.insert(2, ready(needed * 2));

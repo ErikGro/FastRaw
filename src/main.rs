@@ -13,6 +13,7 @@ mod sample_tests;
 mod selection;
 mod settings;
 mod shell;
+mod zoom;
 
 use gpui_kit::component::Theme;
 use gpui_kit::{
@@ -26,6 +27,7 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             gpui_kit::init(cx);
+            zoom::init(cx);
             menu::init(cx);
             browser::init(cx);
             Theme::sync_system_appearance(None, cx);

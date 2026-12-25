@@ -12,7 +12,7 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Corners, Entity, InteractiveElement as _,
     IntoElement, ParentElement as _, PathPromptOptions, Pixels, Render, RenderImage, Role,
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task, TaskExt as _,
-    TestSupportExt as _, Window, canvas, div, point, px, size,
+    TestSupportExt as _, Window, canvas, div, point, px, rems, size,
 };
 use image::{Frame, RgbaImage};
 
@@ -304,7 +304,7 @@ fn render_preview(shrunken: Arc<Photo>, edits: Edits) -> Preview {
 fn edit_panel(sliders: &Sliders, cx: &mut Context<Editor>) -> impl IntoElement {
     let edits = sliders.edits(cx);
     v_flex()
-        .w(px(200.))
+        .w(rems(12.5))
         .h_full()
         .flex_none()
         .gap_4()

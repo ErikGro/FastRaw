@@ -6,6 +6,8 @@ It is at an early stage. You can browse a folder of raw files, open one and adju
 temperature, tint and contrast. Edits can't be saved or exported yet, and opening another photo
 discards them.
 
+Cmd (Ctrl on Windows and Linux) with `+` and `-` zooms the whole UI, with `0` it resets the zoom.
+
 ## Run
 
 Install [Rust](https://rustup.rs), then:
