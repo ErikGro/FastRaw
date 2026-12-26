@@ -26,6 +26,8 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
   - `folder.rs` lists the raw photos and subfolders of a folder.
   - `sample_tests.rs` runs real raw files through `raw.rs` and `develop.rs`.
 - `src/ui/` is what several features share:
+  - `status.rs` is what a screen shows while it is empty, loading or failed.
+  - `path_prompt.rs` asks for a file or folder with the system's dialog.
   - `zoom.rs` scales the whole UI with Cmd or Ctrl and `+`, `-` or `0`.
 
 Imports go one way: `app` uses `features`, and these use `ui` and `core`, which don't know each other.

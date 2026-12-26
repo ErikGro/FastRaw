@@ -1,23 +1,22 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::empty::{Empty, EmptyDescription, EmptyHeader, EmptyTitle};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
-use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, Context, Corners, Entity, InteractiveElement as _,
-    IntoElement, ParentElement as _, PathPromptOptions, Pixels, Render, RenderImage, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task, TaskExt as _,
-    TestSupportExt as _, Window, canvas, div, point, px, rems, size,
+    IntoElement, ParentElement as _, Pixels, Render, RenderImage, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, TestSupportExt as _, Window,
+    canvas, div, point, px, rems, size,
 };
 use image::{Frame, RgbaImage};
 
 use crate::core::develop::{Edits, develop, fit_within, shrink};
 use crate::core::raw::{self, LoadError, Photo};
+use crate::ui::path_prompt::{PathKind, display_name, prompt_for_path};
+use crate::ui::status;
 
 /// The editor screen: opens a raw photo, shows it and edits it.
 pub struct Editor {
@@ -102,36 +101,17 @@ impl Editor {
     }
 
     fn choose_file(&mut self, cx: &mut Context<Self>) {
-        let chosen_paths = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
+        prompt_for_path(PathKind::File, cx, |this, answer, cx| match answer {
+            Ok(path) => this.open(path, cx),
+            Err(message) => {
+                this.document = Document::Failed(message);
+                cx.notify();
+            }
         });
-        cx.spawn(async move |this, cx| {
-            // The channel closes without an answer only when the app quits.
-            let Ok(answer) = chosen_paths.await else {
-                return Ok(());
-            };
-            this.update(cx, |this, cx| match answer {
-                Ok(Some(paths)) => {
-                    if let Some(path) = paths.into_iter().next() {
-                        this.open(path, cx);
-                    }
-                }
-                Ok(None) => {}
-                Err(error) => {
-                    this.document =
-                        Document::Failed(format!("The file dialog didn't open: {error}").into());
-                    cx.notify();
-                }
-            })
-        })
-        .detach_and_log_err(cx);
     }
 
     pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        let name = file_name(&path);
+        let name = display_name(&path);
         let loading = cx.background_spawn(async move { raw::load(&path) });
         self.document = Document::Loading {
             name: name.clone(),
@@ -219,29 +199,9 @@ impl Editor {
 
     fn content(&self, cx: &mut Context<Self>) -> AnyElement {
         match &self.document {
-            Document::Empty => Empty::new()
-                .header(
-                    EmptyHeader::new()
-                        .title(EmptyTitle::new().child("No photo open"))
-                        .description(EmptyDescription::new().child("Open a raw file to edit it.")),
-                )
-                .into_any_element(),
-            Document::Loading { name, .. } => h_flex()
-                .id("loading")
-                .test_support()
-                .role(Role::Status)
-                .aria_label(format!("Opening {name}"))
-                .size_full()
-                .justify_center()
-                .gap_2()
-                .child(Spinner::new())
-                .child(format!("Opening {name}"))
-                .into_any_element(),
-            Document::Failed(message) => div()
-                .id("load-error")
-                .test_support()
-                .child(Alert::error("load-error-alert", message.clone()))
-                .into_any_element(),
+            Document::Empty => status::empty("No photo open", "Open a raw file to edit it."),
+            Document::Loading { name, .. } => status::loading("loading", format!("Opening {name}")),
+            Document::Failed(message) => status::error("load-error", message.clone()),
             Document::Open(open) => h_flex()
                 .size_full()
                 .gap_4()
@@ -278,14 +238,6 @@ impl Render for Editor {
             )
             .child(v_flex().flex_1().min_h_0().w_full().child(self.content(cx)))
     }
-}
-
-fn file_name(path: &Path) -> SharedString {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
-        .into()
 }
 
 fn render_preview(shrunken: Arc<Photo>, edits: Edits) -> Preview {

@@ -7,27 +7,25 @@ mod tests;
 mod thumbnail;
 mod tile;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::empty::{Empty, EmptyDescription, EmptyHeader, EmptyTitle};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
-use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex, v_virtual_list};
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, PathPromptOptions,
-    Render, Role, ScrollStrategy, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, TaskExt as _, TestSupportExt as _, Window, actions, div,
-    prelude::FluentBuilder as _, px, rems, size,
+    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Render, Role,
+    ScrollStrategy, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    TestSupportExt as _, Window, actions, div, prelude::FluentBuilder as _, px, rems, size,
 };
 
-use crate::ui::zoom;
+use crate::ui::path_prompt::{PathKind, display_name, prompt_for_path};
+use crate::ui::{status, zoom};
 use grid::Grid;
 use layout::{DEFAULT_TILE_WIDTH, TILE_WIDTH_LIMITS, thumbnail_size};
 use search::find_photos;
@@ -99,32 +97,13 @@ impl Browser {
     }
 
     fn choose_folder(&mut self, cx: &mut Context<Self>) {
-        let chosen_paths = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: None,
+        prompt_for_path(PathKind::Folder, cx, |this, answer, cx| match answer {
+            Ok(path) => this.open(path, cx),
+            Err(message) => {
+                this.content = Content::Failed(message);
+                cx.notify();
+            }
         });
-        cx.spawn(async move |this, cx| {
-            // The channel closes without an answer only when the app quits.
-            let Ok(answer) = chosen_paths.await else {
-                return Ok(());
-            };
-            this.update(cx, |this, cx| match answer {
-                Ok(Some(paths)) => {
-                    if let Some(path) = paths.into_iter().next() {
-                        this.open(path, cx);
-                    }
-                }
-                Ok(None) => {}
-                Err(error) => {
-                    this.content =
-                        Content::Failed(format!("The folder dialog didn't open: {error}").into());
-                    cx.notify();
-                }
-            })
-        })
-        .detach_and_log_err(cx);
     }
 
     pub fn open(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
@@ -241,29 +220,19 @@ impl Browser {
 
     fn content(&self, cx: &mut Context<Self>) -> AnyElement {
         match &self.content {
-            Content::NoFolder => message("No folder open", "Open a folder to see its raw photos."),
-            Content::Listing { name, .. } => h_flex()
-                .id("listing")
-                .test_support()
-                .role(Role::Status)
-                .aria_label(format!("Looking for photos in {name}"))
-                .size_full()
-                .justify_center()
-                .gap_2()
-                .child(Spinner::new())
-                .child(format!("Looking for photos in {name}"))
-                .into_any_element(),
-            Content::Failed(message) => div()
-                .id("folder-error")
-                .test_support()
-                .child(Alert::error("folder-error-alert", message.clone()))
-                .into_any_element(),
+            Content::NoFolder => {
+                status::empty("No folder open", "Open a folder to see its raw photos.")
+            }
+            Content::Listing { name, .. } => {
+                status::loading("listing", format!("Looking for photos in {name}"))
+            }
+            Content::Failed(message) => status::error("folder-error", message.clone()),
             Content::Open(grid) => v_flex()
                 .size_full()
                 .gap_4()
                 .children(unreadable_folders_alert(&grid.unreadable_folders))
                 .child(if grid.photos.is_empty() {
-                    message(
+                    status::empty(
                         "No raw photos",
                         format!("{} and its subfolders contain none.", grid.folder_name),
                     )
@@ -386,16 +355,6 @@ fn tile_size_slider(tile_width: &Entity<SliderState>, cx: &App) -> impl IntoElem
         )
 }
 
-fn message(title: &'static str, description: impl Into<SharedString>) -> AnyElement {
-    Empty::new()
-        .header(
-            EmptyHeader::new()
-                .title(EmptyTitle::new().child(title))
-                .description(EmptyDescription::new().child(description.into())),
-        )
-        .into_any_element()
-}
-
 fn unreadable_folders_alert(folders: &[String]) -> Option<impl IntoElement> {
     const NAMED: usize = 3;
     if folders.is_empty() {
@@ -411,12 +370,4 @@ fn unreadable_folders_alert(folders: &[String]) -> Option<impl IntoElement> {
                 .title("Some subfolders can't be read"),
         ),
     )
-}
-
-fn display_name(path: &Path) -> SharedString {
-    path.file_name()
-        .unwrap_or(path.as_os_str())
-        .to_string_lossy()
-        .into_owned()
-        .into()
 }

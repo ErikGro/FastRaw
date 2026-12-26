@@ -8,9 +8,10 @@ use gpui_kit::{
     img, prelude::FluentBuilder as _, relative, transparent_black,
 };
 
+use super::Browser;
 use super::grid::Grid;
 use super::thumbnail::Thumbnail;
-use super::{Browser, display_name};
+use crate::ui::path_prompt::display_name;
 
 pub(super) fn photo_tile(grid: &Grid, index: usize, cx: &mut Context<Browser>) -> AnyElement {
     let path = &grid.photos[index];
