@@ -17,8 +17,8 @@ pub fn init(cx: &mut App) {
         shortcut("secondary-0", ActualSize, cx),
     ];
     cx.bind_keys(bindings);
-    cx.on_action(|_: &ZoomIn, cx| set_percent(next_larger(percent(cx)), cx));
-    cx.on_action(|_: &ZoomOut, cx| set_percent(next_smaller(percent(cx)), cx));
+    cx.on_action(|_: &ZoomIn, cx| zoom_in(cx));
+    cx.on_action(|_: &ZoomOut, cx| zoom_out(cx));
     cx.on_action(|_: &ActualSize, cx| set_percent(100, cx));
 }
 
@@ -27,8 +27,24 @@ pub fn factor(cx: &App) -> f32 {
     f32::from(cx.theme().font_size) / FONT_SIZE
 }
 
-fn percent(cx: &App) -> u32 {
+pub fn percent(cx: &App) -> u32 {
     (factor(cx) * 100.0).round() as u32
+}
+
+pub fn zoom_in(cx: &mut App) {
+    set_percent(next_larger(percent(cx)), cx);
+}
+
+pub fn zoom_out(cx: &mut App) {
+    set_percent(next_smaller(percent(cx)), cx);
+}
+
+pub fn can_zoom_in(cx: &App) -> bool {
+    next_larger(percent(cx)) != percent(cx)
+}
+
+pub fn can_zoom_out(cx: &App) -> bool {
+    next_smaller(percent(cx)) != percent(cx)
 }
 
 /// The kit takes the size of a `rem` from the theme's font size, so nothing else holds the zoom.

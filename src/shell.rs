@@ -306,4 +306,64 @@ mod tests {
             assert!(!cx.theme().is_dark());
         });
     }
+
+    #[gpui_kit::test]
+    fn the_ui_scale_buttons_step_through_the_levels(cx: &mut TestAppContext) {
+        let cx = open_shell(cx);
+        cx.update(|window, cx| {
+            zoom::init(cx);
+            click_sidebar_item("Settings", window, cx);
+        });
+        let scale_after_click = |id: &'static str, cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                window.click(id, cx);
+                window.render_frame(cx);
+                window.find("ui-scale-value").label().map(str::to_owned)
+            })
+        };
+        let disabled = |id: &'static str, cx: &mut VisualTestContext| {
+            cx.update(|window, _| window.find(id).disabled() == Some(true))
+        };
+
+        cx.update(|window, _| {
+            assert_eq!(window.find("ui-scale-value").label(), Some("100%"));
+        });
+        for level in ["110%", "125%", "150%"] {
+            assert_eq!(
+                scale_after_click("ui-scale-larger", cx).as_deref(),
+                Some(level)
+            );
+        }
+        assert!(disabled("ui-scale-larger", cx));
+        assert!(!disabled("ui-scale-smaller", cx));
+
+        for level in ["125%", "110%", "100%", "90%", "80%", "75%", "67%", "50%"] {
+            assert_eq!(
+                scale_after_click("ui-scale-smaller", cx).as_deref(),
+                Some(level)
+            );
+        }
+        assert!(disabled("ui-scale-smaller", cx));
+        assert!(!disabled("ui-scale-larger", cx));
+
+        cx.update(|window, cx| {
+            window.press("secondary-0", cx);
+            window.render_frame(cx);
+            assert_eq!(window.find("ui-scale-value").label(), Some("100%"));
+        });
+        assert!(!disabled("ui-scale-smaller", cx));
+        assert!(!disabled("ui-scale-larger", cx));
+
+        cx.update(|window, cx| {
+            let reached = (0..10).any(|_| {
+                window.press("tab", cx);
+                window.find("ui-scale-larger").focused() == Some(true)
+            });
+            assert!(reached, "Tab reaches the plus button");
+            for (key, level) in [("enter", "110%"), ("space", "125%")] {
+                window.press(key, cx);
+                assert_eq!(window.find("ui-scale-value").label(), Some(level));
+            }
+        });
+    }
 }
