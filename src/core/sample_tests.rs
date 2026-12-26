@@ -5,8 +5,9 @@ use std::path::Path;
 
 use image::RgbImage;
 
-use super::develop::{Edits, develop, fit_within, shrink};
+use super::develop::{Edits, develop, shrink};
 use super::raw;
+use super::size::fit_within;
 
 struct Sample {
     file: &'static str,

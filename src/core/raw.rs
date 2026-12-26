@@ -10,7 +10,7 @@ use rawler::rawsource::RawSource;
 use rawler::{Orientation, RawImage, RawlerError};
 use rayon::prelude::*;
 
-use super::develop::fit_within;
+use super::size::fit_within;
 
 /// A demosaiced, white balanced and upright photo in linear ProPhoto RGB. White is 1.0, and values
 /// outside of 0.0 to 1.0 are kept.

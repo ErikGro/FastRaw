@@ -23,6 +23,7 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
     the preview that the camera embedded.
   - `develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the pixels
     on screen.
+  - `size.rs` fits a photo into the space there is for it.
   - `folder.rs` lists the raw photos and subfolders of a folder.
   - `sample_tests.rs` runs real raw files through `raw.rs` and `develop.rs`.
 - `src/ui/` is what several features share:

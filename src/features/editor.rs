@@ -13,8 +13,9 @@ use gpui_kit::{
 };
 use image::{Frame, RgbaImage};
 
-use crate::core::develop::{Edits, develop, fit_within, shrink};
+use crate::core::develop::{Edits, develop, shrink};
 use crate::core::raw::{self, LoadError, Photo};
+use crate::core::size::fit_within;
 use crate::ui::path_prompt::{PathKind, display_name, prompt_for_path};
 use crate::ui::status;
 
@@ -367,8 +368,9 @@ fn centered(used: (usize, usize), bounds: Bounds<Pixels>, scale_factor: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::{Document, Editor, device_size};
-    use crate::core::develop::{Edits, fit_within};
+    use crate::core::develop::Edits;
     use crate::core::raw::{LoadError, Photo};
+    use crate::core::size::fit_within;
     use gpui_kit::component::Root;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, point, px};
