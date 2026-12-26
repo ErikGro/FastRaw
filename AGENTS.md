@@ -10,7 +10,7 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 - `src/app/` holds the features together:
   - `shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
   - `menu.rs` is the app's menu and its keyboard shortcuts.
-  - `debug_menu.rs` is the Debug menu. Release builds don't contain it.
+  - `debug_menu.rs` is the Debug menu. Release builds contain it only with the `performance` feature.
 - `src/features/` has a module for each screen, and a folder once it gets too long for one file:
   - `browser/` shows the raw photos of a folder as thumbnails. `mod.rs` is the screen, `grid.rs` its
     state while a folder is open, `layout.rs` the sizes of the tiles, `thumbnail.rs` loads the images,
@@ -18,12 +18,16 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
     selected and how clicks and arrow keys change that.
   - `editor.rs` opens a raw photo, shows it and edits it.
   - `settings.rs` is the settings screen.
+  - `performance/` is the window that shows how fast the app is, only with the `performance` feature.
+    `mod.rs` is the window, `history.rs` holds its samples and `process.rs` reads CPU, memory and GPU.
 - `src/core/` works with photos and files and never imports `gpui_kit`:
   - `raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied. It also loads
     the preview that the camera embedded.
   - `develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the pixels
     on screen.
   - `size.rs` fits a photo into the space there is for it.
+  - `timing.rs` measures how long the slow steps take. Wrap a new one in `timed` where a feature
+    calls it.
   - `folder.rs` lists the raw photos and subfolders of a folder.
   - `sample_tests.rs` runs real raw files through `raw.rs` and `develop.rs`.
 - `src/ui/` is what several features share:
@@ -78,6 +82,18 @@ are at <https://gpui-kit.com/docs/driver.md>. Never publish a build with this fe
 The driver can't use the system's file dialog. To look at an open photo, make `choose_file` in a
 copy of the repository open a file from `samples/raw` directly. `choose_folder` does the same for
 the browse screen.
+
+## Measure performance
+
+```sh
+cargo run --release --features performance
+```
+
+Debug > Performance opens a window with the frame times, CPU, memory and GPU of the last two minutes,
+and how long loading and developing took. Debug builds have it too with this feature, but they run
+our code at `opt-level = 1`, so compare only release builds. Click back into the main window before
+you measure, because GPUI may draw windows without focus less often. Never publish a build with this
+feature.
 
 ## Hot reload
 
