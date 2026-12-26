@@ -105,6 +105,11 @@ restart, `r` in the dx console.
 - **Every UI change has a test** that clicks or types through `TestWindowExt`, and a driver
   screenshot in both themes. Tests sit in `#[cfg(test)] mod tests` at the bottom of the file.
 - **Keep one crate** until there is a reason to split it.
+- **A new feature gets its own branch**, named `#<issue>-<short-description>`, for example
+  `#16-ui-scale-settings`. Quote it in the shell, where `#` starts a comment:
+  `git switch -c '#16-ui-scale-settings'`.
+- **Nothing on GitHub names Claude.** No `Co-Authored-By` line and no "Generated with Claude
+  Code" line, in commits, pull requests, issues or comments.
 
 ## Package
 
