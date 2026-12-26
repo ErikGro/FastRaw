@@ -6,7 +6,7 @@ use rawler::imgop::color::OutputSpace;
 use rawler::imgop::highlights::HighlightShoulder;
 use rayon::prelude::*;
 
-use crate::raw::Photo;
+use super::raw::Photo;
 
 /// How much brighter than the sensor data a photo starts. Cameras do the same to their JPEGs, by
 /// 0.54 EV on average according to rawler, whose default curve leaves it out.
@@ -190,7 +190,7 @@ fn multiply(left: [[f32; 3]; 3], right: [[f32; 3]; 3]) -> [[f32; 3]; 3] {
 #[cfg(test)]
 mod tests {
     use super::{Edits, develop, dot, fit_within, multiply, s_curve, shrink, tone_curve};
-    use crate::raw::Photo;
+    use crate::core::raw::Photo;
     use rawler::imgop::color::OutputSpace;
 
     fn flat_photo(width: usize, height: usize, color: [f32; 3]) -> Photo {

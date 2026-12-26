@@ -1,6 +1,6 @@
 use gpui_kit::{App, KeyBinding, Menu, MenuItem, actions};
 
-use crate::zoom::{ActualSize, ZoomIn, ZoomOut};
+use crate::ui::zoom::{ActualSize, ZoomIn, ZoomOut};
 
 actions!(fastraw, [Quit]);
 
@@ -16,7 +16,7 @@ pub fn init(cx: &mut App) {
             MenuItem::action("Zoom Out", ZoomOut),
         ]),
         #[cfg(debug_assertions)]
-        crate::debug_menu::debug_menu(crate::debug_menu::sample_files()),
+        super::debug_menu::debug_menu(super::debug_menu::sample_files()),
     ]);
 }
 

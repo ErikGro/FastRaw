@@ -7,26 +7,36 @@ A raw photo editor for macOS, Windows and Linux, built with Rust,
 ## Layout
 
 - `src/main.rs` starts the app and opens the window. Nothing else belongs here.
-- `src/menu.rs` is the app's menu and its keyboard shortcuts.
-- `src/zoom.rs` scales the whole UI with Cmd or Ctrl and `+`, `-` or `0`.
-- `src/debug_menu.rs` is the Debug menu. Release builds don't contain it.
-- `src/shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
-- `src/browser.rs` is the browse screen: it shows the raw photos of a folder as thumbnails.
-- `src/folder.rs` lists the raw photos and subfolders of a folder.
-- `src/selection.rs` holds which photos are selected and how clicks and arrow keys change that.
-- `src/editor.rs` is the editor screen: it opens a raw photo, shows it and edits it.
-- `src/settings.rs` is the settings screen.
-- `src/raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied. It also
-  loads the preview that the camera embedded.
-- `src/develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the
-  pixels on screen.
-- `src/sample_tests.rs` runs real raw files through both.
+- `src/app/` holds the features together:
+  - `shell.rs` is the window's content: the sidebar, the `Screen` enum and the chosen screen.
+  - `menu.rs` is the app's menu and its keyboard shortcuts.
+  - `debug_menu.rs` is the Debug menu. Release builds don't contain it.
+- `src/features/` has a module for each screen, and a folder once it gets too long for one file:
+  - `browser/` shows the raw photos of a folder as thumbnails. `mod.rs` is the screen, `grid.rs` its
+    state while a folder is open, `layout.rs` the sizes of the tiles, `thumbnail.rs` loads the images,
+    `tile.rs` draws one photo, `search.rs` finds the photos and `selection.rs` holds which ones are
+    selected and how clicks and arrow keys change that.
+  - `editor.rs` opens a raw photo, shows it and edits it.
+  - `settings.rs` is the settings screen.
+- `src/core/` works with photos and files and never imports `gpui_kit`:
+  - `raw.rs` loads a raw file into a `Photo`, linear pixels without any look applied. It also loads
+    the preview that the camera embedded.
+  - `develop.rs` applies the edits and the standard look to a `Photo`, and converts it to the pixels
+    on screen.
+  - `folder.rs` lists the raw photos and subfolders of a folder.
+  - `sample_tests.rs` runs real raw files through `raw.rs` and `develop.rs`.
+- `src/ui/` is what several features share:
+  - `zoom.rs` scales the whole UI with Cmd or Ctrl and `+`, `-` or `0`.
+
+Imports go one way: `app` uses `features`, and these use `ui` and `core`, which don't know each other.
+Features never import each other. They emit events that the shell connects, like `OpenPhoto`. Code that
+only one feature uses stays with it, and moves to `ui` or `core` when a second one needs it.
 
 A photo stays in linear ProPhoto RGB until the last step of `develop`, which converts it to 8-bit
 sRGB. Only a preview of the size on screen is developed and handed to GPUI, never the whole photo:
 GPUI uploads images on the main thread.
 
-A new screen is a variant of `Screen` plus a module of its own.
+A new screen is a variant of `Screen` plus a module in `src/features/`.
 
 ## Commands
 
@@ -103,7 +113,8 @@ restart, `r` in the dx console.
   `accessibility_label`. Ids in lists come from the item, never from its index.
 - **Never block the main thread.** Slow work goes through `cx.background_spawn`.
 - **Every UI change has a test** that clicks or types through `TestWindowExt`, and a driver
-  screenshot in both themes. Tests sit in `#[cfg(test)] mod tests` at the bottom of the file.
+  screenshot in both themes. Tests sit in `#[cfg(test)] mod tests` at the bottom of the file. Only
+  when a feature is a folder, the tests that drive its window go to its `tests.rs`.
 - **Keep one crate** until there is a reason to split it.
 - **A new feature gets its own branch**, named `#<issue>-<short-description>`, for example
   `#16-ui-scale-settings`. Quote it in the shell, where `#` starts a comment:

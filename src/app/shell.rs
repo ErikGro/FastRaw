@@ -13,12 +13,12 @@ use gpui_kit::{
     TestSupportExt as _, Window, div, px,
 };
 
-use crate::browser::{Browser, OpenPhoto};
 #[cfg(debug_assertions)]
-use crate::debug_menu::OpenDemo;
-use crate::editor::Editor;
-use crate::settings::Settings;
-use crate::zoom;
+use super::debug_menu::OpenDemo;
+use crate::features::browser::{Browser, OpenPhoto};
+use crate::features::editor::Editor;
+use crate::features::settings::Settings;
+use crate::ui::zoom;
 
 /// The kit's own default, which doesn't follow the zoom.
 const SIDEBAR_WIDTH: f32 = 255.0;

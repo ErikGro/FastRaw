@@ -16,8 +16,8 @@ use gpui_kit::{
 };
 use image::{Frame, RgbaImage};
 
-use crate::develop::{Edits, develop, fit_within, shrink};
-use crate::raw::{self, LoadError, Photo};
+use crate::core::develop::{Edits, develop, fit_within, shrink};
+use crate::core::raw::{self, LoadError, Photo};
 
 /// The editor screen: opens a raw photo, shows it and edits it.
 pub struct Editor {
@@ -415,8 +415,8 @@ fn centered(used: (usize, usize), bounds: Bounds<Pixels>, scale_factor: f32) -> 
 #[cfg(test)]
 mod tests {
     use super::{Document, Editor, device_size};
-    use crate::develop::{Edits, fit_within};
-    use crate::raw::{LoadError, Photo};
+    use crate::core::develop::{Edits, fit_within};
+    use crate::core::raw::{LoadError, Photo};
     use gpui_kit::component::Root;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, point, px};

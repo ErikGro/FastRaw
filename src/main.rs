@@ -1,25 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod browser;
-#[cfg(debug_assertions)]
-mod debug_menu;
-mod develop;
-mod editor;
-mod folder;
-mod menu;
-mod raw;
-#[cfg(test)]
-mod sample_tests;
-mod selection;
-mod settings;
-mod shell;
-mod zoom;
+mod app;
+mod core;
+mod features;
+mod ui;
 
 use gpui_kit::component::Theme;
 use gpui_kit::{
     AppContext as _, Bounds, TaskExt as _, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
-use shell::Shell;
+
+use app::menu;
+use app::shell::Shell;
+use features::browser;
+use ui::zoom;
 
 fn main() {
     gpui_kit::application()
