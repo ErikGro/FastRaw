@@ -45,6 +45,8 @@ jobs:
 
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      - run: cargo clippy --all-targets --locked --features performance -- -D warnings
+      - run: cargo test --locked --features performance
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
