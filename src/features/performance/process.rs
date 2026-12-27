@@ -1,7 +1,10 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
+use std::time::{Duration, Instant};
 
-use sysinfo::{Error, Gpus, Pid, ProcessRefreshKind, ProcessesToUpdate, System, get_current_pid};
+use sysinfo::{
+    Error, Gpus, Pid, Process, ProcessRefreshKind, ProcessesToUpdate, System, get_current_pid,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Usage {
@@ -57,35 +60,51 @@ struct Meter {
     system: System,
     gpus: Gpus,
     process_id: Pid,
+    /// When the CPU time was read last, and what it was.
+    last_cpu_time: (Instant, Duration),
 }
 
 impl Meter {
     /// CPU and GPU use are measured from one reading to the next, so this already takes the first.
+    ///
+    /// The CPU use is calculated here, because on Windows the first one from `sysinfo` counts since
+    /// the computer started.
     fn new() -> Result<Self, Error> {
         let mut meter = Self {
             system: System::new()?,
             gpus: Gpus::new()?,
             process_id: get_current_pid()?,
+            last_cpu_time: (Instant::now(), Duration::ZERO),
         };
         meter.refresh();
+        meter.last_cpu_time = (Instant::now(), cpu_time(meter.process()));
         Ok(meter)
     }
 
     fn read(&mut self) -> Usage {
         self.refresh();
-        let process = self
-            .system
-            .process(self.process_id)
-            .expect("the process that asks is running");
+        let now = Instant::now();
+        let process = self.process();
+        let cpu_time = cpu_time(process);
+        let memory_bytes = process.memory();
+        let (last_read, last_cpu_time) = self.last_cpu_time;
+        let used = cpu_time.saturating_sub(last_cpu_time);
+        self.last_cpu_time = (now, cpu_time);
         Usage {
-            cpu_percent: process.cpu_usage(),
-            memory_bytes: process.memory(),
+            cpu_percent: 100.0 * used.as_secs_f32() / (now - last_read).as_secs_f32(),
+            memory_bytes,
             gpu_percent: self
                 .gpus
                 .iter()
                 .filter_map(|gpu| gpu.usage())
                 .max_by(f32::total_cmp),
         }
+    }
+
+    fn process(&self) -> &Process {
+        self.system
+            .process(self.process_id)
+            .expect("the process that asks is running")
     }
 
     fn refresh(&mut self) {
@@ -98,17 +117,22 @@ impl Meter {
     }
 }
 
+/// Of all threads together, so it can grow faster than the clock.
+fn cpu_time(process: &Process) -> Duration {
+    Duration::from_millis(process.accumulated_cpu_time())
+}
+
 #[cfg(test)]
 mod tests {
     use super::Meter;
     use std::hint::black_box;
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn a_busy_process_uses_memory_and_cpu() {
         let mut meter = Meter::new().expect("the system reports processes");
         let start = Instant::now();
-        while start.elapsed() < sysinfo::MINIMUM_CPU_UPDATE_INTERVAL * 2 {
+        while start.elapsed() < Duration::from_millis(400) {
             black_box(start);
         }
 
