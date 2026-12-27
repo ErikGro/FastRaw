@@ -24,6 +24,7 @@ use gpui_kit::{
     TestSupportExt as _, Window, actions, div, prelude::FluentBuilder as _, px, rems, size,
 };
 
+use crate::core::timing::{Step, timed};
 use crate::ui::path_prompt::{PathKind, display_name, prompt_for_path};
 use crate::ui::{status, zoom};
 use grid::Grid;
@@ -156,7 +157,9 @@ impl Browser {
                 .and_then(Thumbnail::image)
                 .cloned();
             let path = grid.photos[index].clone();
-            let loading = cx.background_spawn(async move { load_thumbnail(&path, size) });
+            let loading = cx.background_spawn(async move {
+                timed(Step::LoadThumbnail, || load_thumbnail(&path, size))
+            });
             let _load = cx.spawn(async move |this, cx| {
                 let result = loading.await;
                 // Opening another folder drops this task, so the index belongs to the open folder.

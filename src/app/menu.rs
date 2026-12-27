@@ -8,6 +8,8 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| cx.quit());
     // The menu shows the shortcuts that are bound when it is set.
     cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+    #[cfg(feature = "performance")]
+    crate::features::performance::bind_keys(cx);
     cx.set_menus([
         Menu::new("FastRaw").items([MenuItem::action("Quit FastRaw", Quit)]),
         Menu::new("View").items([
@@ -15,7 +17,7 @@ pub fn init(cx: &mut App) {
             MenuItem::action("Zoom In", ZoomIn),
             MenuItem::action("Zoom Out", ZoomOut),
         ]),
-        #[cfg(debug_assertions)]
+        #[cfg(any(debug_assertions, feature = "performance"))]
         super::debug_menu::debug_menu(super::debug_menu::sample_files()),
     ]);
 }

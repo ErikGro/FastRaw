@@ -25,6 +25,8 @@ out-dir = "dist"
 # Lets a script or an agent click, type and take screenshots in the running app.
 driver = ["gpui-kit/driver"]
 hot-reload = ["gpui-kit/hot-reload"]
+# Adds the performance window to the Debug menu, which release builds then have too.
+performance = ["gpui-kit/profiler", "dep:sysinfo"]
 
 [dependencies]
 gpui-kit = "~1.1"
@@ -32,6 +34,7 @@ image = { version = "0.25", default-features = false }
 # The 0.8.0 release panics on Sony A7 V files and has no `render` module.
 rawler = { git = "https://github.com/dnglab/dnglab", rev = "70760326b5a4b1bebbf1b65267481462f1a03a32" }
 rayon = "1.12"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "gpu"], optional = true }
 
 [dev-dependencies]
 gpui-kit = { version = "~1.1", features = ["test-support"] }

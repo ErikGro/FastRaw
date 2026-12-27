@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-#[cfg(debug_assertions)]
+#[cfg(any(debug_assertions, feature = "performance"))]
 use gpui_kit::App;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::sidebar::{
@@ -13,7 +13,7 @@ use gpui_kit::{
     TestSupportExt as _, Window, div, px,
 };
 
-#[cfg(debug_assertions)]
+#[cfg(any(debug_assertions, feature = "performance"))]
 use super::debug_menu::OpenDemo;
 use crate::features::browser::{Browser, OpenPhoto};
 use crate::features::editor::Editor;
@@ -69,7 +69,7 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        #[cfg(debug_assertions)]
+        #[cfg(any(debug_assertions, feature = "performance"))]
         Self::handle_open_demo(cx);
         let browser = cx.new(Browser::new);
         let _open_photo = cx.subscribe(&browser, |this, _, OpenPhoto(path), cx| {
@@ -90,7 +90,7 @@ impl Shell {
         cx.notify();
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "performance"))]
     fn handle_open_demo(cx: &mut Context<Self>) {
         let shell = cx.weak_entity();
         App::on_action(cx, move |action: &OpenDemo, cx| {
@@ -173,7 +173,7 @@ impl Render for Shell {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "performance"))]
     use super::OpenDemo;
     use super::{OpenPhoto, SIDEBAR_WIDTH, Shell, zoom};
     use gpui_kit::component::Root;
@@ -215,7 +215,7 @@ mod tests {
         });
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "performance"))]
     #[gpui_kit::test]
     fn opening_a_demo_shows_it_in_the_editor(cx: &mut TestAppContext) {
         let cx = open_shell(cx);

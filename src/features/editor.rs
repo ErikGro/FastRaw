@@ -16,6 +16,7 @@ use image::{Frame, RgbaImage};
 use crate::core::develop::{Edits, develop, shrink};
 use crate::core::raw::{self, LoadError, Photo};
 use crate::core::size::fit_within;
+use crate::core::timing::{Step, timed};
 use crate::ui::path_prompt::{PathKind, display_name, prompt_for_path};
 use crate::ui::status;
 
@@ -113,7 +114,7 @@ impl Editor {
 
     pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let name = display_name(&path);
-        let loading = cx.background_spawn(async move { raw::load(&path) });
+        let loading = cx.background_spawn(async move { timed(Step::LoadRaw, || raw::load(&path)) });
         self.document = Document::Loading {
             name: name.clone(),
             _load: cx.spawn(async move |this, cx| {
@@ -181,7 +182,8 @@ impl Editor {
         let shrunken = same_size.map(|preview| preview.shrunken.clone());
         let photo = open.photo.clone();
         let rendering = cx.background_spawn(async move {
-            let shrunken = shrunken.unwrap_or_else(|| Arc::new(shrink(&photo, size)));
+            let shrunken =
+                shrunken.unwrap_or_else(|| Arc::new(timed(Step::Shrink, || shrink(&photo, size))));
             render_preview(shrunken, edits)
         });
         open.preview_task = Some(cx.spawn(async move |this, cx| {
@@ -243,8 +245,9 @@ impl Render for Editor {
 
 fn render_preview(shrunken: Arc<Photo>, edits: Edits) -> Preview {
     let size = (shrunken.width, shrunken.height);
+    let developed = timed(Step::Develop, || develop(&shrunken, &edits));
     // GPUI reads the pixels as BGRA, although the type says RGBA.
-    let pixels = RgbaImage::from_raw(size.0 as u32, size.1 as u32, develop(&shrunken, &edits))
+    let pixels = RgbaImage::from_raw(size.0 as u32, size.1 as u32, developed)
         .expect("the preview has four bytes for each pixel");
     Preview {
         size,

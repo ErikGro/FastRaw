@@ -41,7 +41,11 @@ pub fn debug_menu(sample_files: Vec<PathBuf>) -> Menu {
     if demos.is_empty() {
         demos.push(MenuItem::action("Run samples/fetch.sh first", NoAction).disabled(true));
     }
-    Menu::new("Debug").items([MenuItem::submenu(Menu::new("Open demo").items(demos))])
+    Menu::new("Debug").items([
+        MenuItem::submenu(Menu::new("Open demo").items(demos)),
+        #[cfg(feature = "performance")]
+        MenuItem::action("Performance", crate::features::performance::OpenPerformance),
+    ])
 }
 
 fn file_name(path: &Path) -> String {

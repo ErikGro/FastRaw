@@ -39,7 +39,12 @@ fn main() {
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(Shell::new)).detach_and_log_err(cx);
+            gpui_kit::open_window(options, cx, |_window, cx| {
+                #[cfg(feature = "performance")]
+                features::performance::init(_window.window_handle(), cx);
+                cx.new(Shell::new)
+            })
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }
